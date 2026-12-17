@@ -1,0 +1,17 @@
+{
+  "name": "toko-sederhana",
+  "version": "1.0.0",
+  "description": "Proyek kasir sederhana untuk latihan review dan refactoring kode",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test",
+    "lint": "eslint .",
+    "format:check": "prettier --check ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0"
+  }
+}
