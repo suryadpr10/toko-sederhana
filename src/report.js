@@ -1,37 +1,36 @@
-function r1(o){
-  var s="LAPORAN HARIAN\n";
-  var tot=0;
-  for(var i=0;i<o.length;i++){
-    s=s+(i+1)+". "+o[i].nama+" - "+o[i].total+"\n";
-    tot=tot+o[i].total;
-  }
-  s=s+"TOTAL: "+tot+"\n";
-  s=s+"JUMLAH: "+o.length+"\n";
-  return s;
+/**
+ * Membuat teks laporan dari daftar pesanan.
+ * @param {string} title - Judul laporan
+ * @param {Array<{nama: string, total: number}>} orders - Daftar pesanan
+ * @returns {string} Teks laporan lengkap dengan total dan jumlah
+ */
+function buildReport(title, orders) {
+  let grandTotal = 0;
+  const lines = orders.map((order, index) => {
+    grandTotal += order.total;
+    return `${index + 1}. ${order.nama} - ${order.total}`;
+  });
+
+  return (
+    [title, ...lines, `TOTAL: ${grandTotal}`, `JUMLAH: ${orders.length}`].join(
+      "\n",
+    ) + "\n"
+  );
 }
 
-function r2(o){
-  var s="LAPORAN MINGGUAN\n";
-  var tot=0;
-  for(var i=0;i<o.length;i++){
-    s=s+(i+1)+". "+o[i].nama+" - "+o[i].total+"\n";
-    tot=tot+o[i].total;
-  }
-  s=s+"TOTAL: "+tot+"\n";
-  s=s+"JUMLAH: "+o.length+"\n";
-  return s;
-}
+/** @param {Array<{nama: string, total: number}>} orders */
+const generateDailyReport = (orders) => buildReport("LAPORAN HARIAN", orders);
 
-function r3(o){
-  var s="LAPORAN BULANAN\n";
-  var tot=0;
-  for(var i=0;i<o.length;i++){
-    s=s+(i+1)+". "+o[i].nama+" - "+o[i].total+"\n";
-    tot=tot+o[i].total;
-  }
-  s=s+"TOTAL: "+tot+"\n";
-  s=s+"JUMLAH: "+o.length+"\n";
-  return s;
-}
+/** @param {Array<{nama: string, total: number}>} orders */
+const generateWeeklyReport = (orders) =>
+  buildReport("LAPORAN MINGGUAN", orders);
 
-module.exports={r1,r2,r3}
+/** @param {Array<{nama: string, total: number}>} orders */
+const generateMonthlyReport = (orders) =>
+  buildReport("LAPORAN BULANAN", orders);
+
+module.exports = {
+  generateDailyReport,
+  generateWeeklyReport,
+  generateMonthlyReport,
+};

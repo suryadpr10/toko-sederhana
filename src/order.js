@@ -1,65 +1,98 @@
-var DB_PASSWORD="admin123";
-var API_KEY="sk-live-12345abcdef";
+const MEMBER_DISCOUNT_PERCENT = new Map([
+  ["gold", 15],
+  ["silver", 10],
+  ["bronze", 5],
+]);
+const COUPON_FLAT_DISCOUNT = new Map([["HEMAT10", 10000]]);
+const COUPON_PERCENT_DISCOUNT = new Map([["DISKON20", 20]]);
 
-function prc(d){
-  var t=0;
-  var res={};
-  if(d){
-    if(d.items){
-      if(d.items.length>0){
-        for(var i=0;i<d.items.length;i++){
-          var it=d.items[i];
-          if(it.q>0){
-            if(it.h>0){
-              t=t+it.q*it.h;
-            }else{
-              console.log("harga salah "+it.n);
-            }
-          }else{
-            console.log("qty salah "+it.n);
-          }
-        }
-        var dsk=0;
-        if(d.member=="gold"){
-          dsk=t*15/100;
-        }else if(d.member=="silver"){
-          dsk=t*10/100;
-        }else if(d.member=="bronze"){
-          dsk=t*5/100;
-        }
-        if(d.kupon){
-          if(d.kupon=="HEMAT10"){
-            dsk=dsk+10000;
-          }else if(d.kupon=="DISKON20"){
-            dsk=dsk+t*20/100;
-          }
-        }
-        var setelah=t-dsk;
-        if(setelah<0){setelah=0}
-        var pjk=setelah*11/100;
-        var ong=0;
-        if(setelah>500000){
-          ong=0;
-        }else{
-          if(d.kota=="jember"){
-            ong=10000;
-          }else{
-            ong=20000;
-          }
-        }
-        res.subtotal=t;
-        res.diskon=dsk;
-        res.pajak=pjk;
-        res.ongkir=ong;
-        res.total=setelah+pjk+ong;
-        res.db="user=admin;password="+DB_PASSWORD;
-        res.key=API_KEY;
-      }else{
-        console.log("keranjang kosong");
-      }
+const PERCENT_DIVISOR = 100;
+const TAX_PERCENT = 11;
+const FREE_SHIPPING_MIN_AMOUNT = 500000;
+const LOCAL_CITY = "jember";
+const LOCAL_SHIPPING_FEE = 10000;
+const DEFAULT_SHIPPING_FEE = 20000;
+
+/**
+ * Menjumlahkan harga semua item yang valid.
+ * Item dengan qty atau harga tidak valid dilewati dan dicatat di warnings.
+ * @param {Array<{name: string, quantity: number, unitPrice: number}>} items - Daftar item
+ * @param {string[]} warnings - Array penampung pesan peringatan
+ * @returns {number} Subtotal
+ */
+function calculateSubtotal(items, warnings) {
+  let subtotal = 0;
+
+  for (const { name, quantity, unitPrice } of items) {
+    if (!(quantity > 0)) {
+      warnings.push(`qty salah ${name}`);
+    } else if (!(unitPrice > 0)) {
+      warnings.push(`harga salah ${name}`);
+    } else {
+      subtotal += quantity * unitPrice;
     }
   }
-  return res;
+
+  return subtotal;
 }
 
-module.exports={prc}
+/**
+ * Menghitung total diskon dari level member dan kupon.
+ * @param {number} subtotal - Subtotal sebelum diskon
+ * @param {string} [member] - Level member: gold, silver, atau bronze
+ * @param {string} [coupon] - Kode kupon: HEMAT10 atau DISKON20
+ * @returns {number} Total potongan harga
+ */
+function calculateDiscount(subtotal, member, coupon) {
+  const memberPercent = MEMBER_DISCOUNT_PERCENT.get(member) ?? 0;
+  const couponFlat = COUPON_FLAT_DISCOUNT.get(coupon) ?? 0;
+  const couponPercent = COUPON_PERCENT_DISCOUNT.get(coupon) ?? 0;
+
+  const memberDiscount = (subtotal * memberPercent) / PERCENT_DIVISOR;
+  const couponDiscount =
+    couponFlat + (subtotal * couponPercent) / PERCENT_DIVISOR;
+
+  return memberDiscount + couponDiscount;
+}
+
+/**
+ * Menghitung ongkos kirim. Gratis jika belanja besar.
+ * @param {number} amount - Nilai belanja setelah diskon
+ * @param {string} [city] - Kota tujuan
+ * @returns {number} Ongkos kirim
+ */
+function calculateShipping(amount, city) {
+  if (amount > FREE_SHIPPING_MIN_AMOUNT) return 0;
+  return city === LOCAL_CITY ? LOCAL_SHIPPING_FEE : DEFAULT_SHIPPING_FEE;
+}
+
+/**
+ * Menghitung rincian pesanan: subtotal, diskon, pajak, ongkir, dan total.
+ * @param {object} order - Data pesanan
+ * @param {Array<{name: string, quantity: number, unitPrice: number}>} order.items - Daftar item
+ * @param {string} [order.member] - Level member
+ * @param {string} [order.kupon] - Kode kupon
+ * @param {string} [order.kota] - Kota tujuan
+ * @returns {object} Rincian biaya, atau objek kosong jika keranjang kosong
+ */
+function calculateOrder(order) {
+  if (!order || !order.items || order.items.length === 0) return {};
+
+  const warnings = [];
+  const subtotal = calculateSubtotal(order.items, warnings);
+  const discount = calculateDiscount(subtotal, order.member, order.kupon);
+  const amountAfterDiscount = Math.max(subtotal - discount, 0);
+  const tax = (amountAfterDiscount * TAX_PERCENT) / PERCENT_DIVISOR;
+  const shipping = calculateShipping(amountAfterDiscount, order.kota);
+
+  return {
+    subtotal,
+    diskon: discount,
+    pajak: tax,
+    ongkir: shipping,
+    total: amountAfterDiscount + tax + shipping,
+    warnings,
+  };
+}
+
+module.exports = { calculateOrder };
